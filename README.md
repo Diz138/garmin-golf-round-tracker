@@ -62,7 +62,7 @@ A `developer_key` is required to sign builds. Generate one via `Cmd+Shift+P` →
 uv run tools/check.py
 ```
 
-This runs lint, course data checks, strict type checking for every watch, and tests in the simulator. Run it before opening a PR. See [AGENTS.md](AGENTS.md#checks) for each rule and what enforces it.
+This runs lint, course data checks, strict type checking for every watch, and tests in the simulator. Run it before opening a PR. GitHub runs the lint and course data checks on every push and PR. The rest need the Garmin SDK, so they only run locally. See [AGENTS.md](AGENTS.md#checks) for details.
 
 ### Course Data Scripts
 

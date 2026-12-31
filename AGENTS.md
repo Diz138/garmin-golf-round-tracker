@@ -73,7 +73,7 @@ uv sync
 |---|---|
 | `source/App.mc` | App entry point; creates `RoundModel` |
 | `source/model/RoundModel.mc` | All app state and scoring logic |
-| `source/data/courseData.mc` | Auto-generated — do not edit directly |
+| `source/data/courseData.mc` | Auto-generated |
 | `monkey.jungle` | Monkey C build manifest |
 | `tests.jungle` | Adds `tests/` to test builds only |
 | `manifest.xml` | App metadata: ID, API level, supported devices |
@@ -88,28 +88,23 @@ uv sync
 
 ```bash
 uv run tools/check.py            # everything; needs the Garmin SDK, takes about 30 seconds
-uv run tools/check.py --static   # only what needs no SDK; runs on every PR
+uv run tools/check.py --static   # only what needs no SDK; GitHub runs it on every push and PR
 ```
 
 Run the full command before you call work done. It opens the Connect IQ simulator and closes it again if it wasn't already running. If the SDK isn't found, set `CIQ_SDK` to its folder.
 
-| Rule | Enforced by |
-|---|---|
-| Handle values that can be null; annotate types | Strict compiler (`project.typecheck = 3` in `monkey.jungle`), all watches |
-| No fixed pixel positions or sizes in `dc` calls and layouts | Lint `no-fixed-pixels` |
-| No networking on the watch | Lint `no-networking` |
-| Never hand-edit `source/data/courseData.mc` | Course data check regenerates and compares it |
-| Courses are in Massachusetts, have 18 holes, and have distinct short names | Course data check |
-| Totals and score to par are right, including after a correction | `tests/RoundModelTest.mc` |
-| Recording starts with the round, stops at the end, and is discarded on reset | `tests/RoundModelTest.mc` |
-| Every screen draws on the largest and smallest watch | `tests/ViewSmokeTest.mc` |
-| One lap per hole, even after a correction | **Known bug:** `knownBugCorrectingAHoleRecordsOneLap` |
-| Text is readable, on the round screen and on 64-color displays | Human review with a simulator screenshot |
-| No Connect IQ APIs above level 5.2 | Human review |
+The checks explain what to fix when they fail, so their rules aren't repeated here.
 
 - **Known bugs:** a test named `knownBug...` is expected to fail. When it passes, the check fails until you drop the prefix.
-- **Lint limits:** `no-fixed-pixels` reads literal numbers in the call. It can't see a pixel value stored in a variable first.
 - **Exceptions:** `lint-ignore <rule> until YYYY-MM-DD: <reason>` on the line or the line above. A reviewer must approve it, and it fails after that date.
+
+## Rules the Checks Can't Catch
+
+Nothing else enforces these, so check them yourself before you call work done:
+
+- Text is readable on the round screen and on 64-color displays. Look at a simulator screenshot of every screen you change.
+- Don't store a fixed pixel value in a variable and then draw with it. Lint only sees numbers written in the call.
+- Don't use Connect IQ APIs above level 5.2.
 
 ## When an Agent Gets Something Wrong
 
@@ -119,9 +114,9 @@ Use `pstack:correct`. Fix the mistake, then stop it from coming back at the high
 2. Make the compiler reject it.
 3. Add a lint rule to `tools/lint.py` whose message says what to do instead.
 4. Add a test to `tests/`.
-5. Write it here, only if it needs judgment.
+5. Add it to "Rules the Checks Can't Catch", only if none of the above can catch it.
 
-Prove the new check fails on the real mistake (`tools/test_checks.py` for lint and data rules), then update the table above. One-off mistakes don't need a rule. Mistakes that happen twice do.
+Prove the new check fails on the real mistake (`tools/test_checks.py` for lint and data rules). If it replaces a written rule, delete the written rule. One-off mistakes don't need a rule. Mistakes that happen twice do.
 
 ## Code Style
 
