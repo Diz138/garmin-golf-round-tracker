@@ -56,6 +56,14 @@ For full Garmin SDK setup instructions, see the [Connect IQ Getting Started Guid
 
 A `developer_key` is required to sign builds. Generate one via `Cmd+Shift+P` → **Monkey C: Generate Developer Key** and place it in the project root. It is gitignored and must be created locally.
 
+### Checks
+
+```bash
+uv run tools/check.py
+```
+
+This runs lint, course data checks, strict type checking for every watch, and tests in the simulator. Run it before opening a PR. See [AGENTS.md](AGENTS.md#checks) for each rule and what enforces it.
+
 ### Course Data Scripts
 
 The scripts in `tools/` fetch course data from the [Golf Course API](https://golfcourseapi.com) and generate Monkey C source code from the results.
