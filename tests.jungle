@@ -1,0 +1,2 @@
+# Added after monkey.jungle by tools/check.py, so tests never ship in the app.
+base.sourcePath = $(base.sourcePath);tests

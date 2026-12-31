@@ -31,3 +31,7 @@ developer_key
 
 # GitHub
 .worktrees
+
+# Python
+__pycache__/
+.venv/
