@@ -1,4 +1,5 @@
 <layout id="MainLayout" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="https://developer.garmin.com/downloads/connect-iq/resources.xsd">
     <bitmap id="hole" x="center" y="center" filename="../drawables/golf-hole.png" />
+    <!-- lint-ignore no-fixed-pixels until 2027-03-31: phase 1 repositions the ball under the stroke count -->
     <bitmap id="ball" x="100" y="center" filename="../drawables/golf-ball.png" />
 </layout>
