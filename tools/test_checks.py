@@ -45,6 +45,34 @@ class LintTest(unittest.TestCase):
             with self.subTest(height):
                 self.assertEqual(self.rules(VIEW, f"dc.fillRectangle(0, 0, width, {height});"), [])
 
+    def test_fixed_numbers_in_variables(self):
+        draw = "dc.fillRectangle(0, 0, width, size);"
+        for body in (
+            f"var size = 40; {draw}",
+            f"var size = height / 4; size += 40; {draw}",
+            f"var base = 40; var size = base / 2; {draw}",
+            f"var size = 0; if (big) {{ size = 40; }} {draw} {draw}",
+        ):
+            with self.subTest(body):
+                self.assertEqual(self.rules(VIEW, f"class V {{ function f() {{ {body} }} }}"), ["no-fixed-pixels"])
+        self.assertEqual(
+            self.rules(VIEW, f"class V {{ const size = 40; function f() {{ {draw} }} }}"), ["no-fixed-pixels"]
+        )
+        found = lint_text(VIEW, f"function f() {{\n  var size =\n    40;\n  {draw}\n}}", TODAY)
+        self.assertIn("View.mc:3:", found[0])
+
+    def test_scaled_variables_are_allowed(self):
+        draw = "dc.fillRectangle(0, 0, width, size);"
+        for body in (
+            f"var size = dc.getHeight() / 4; {draw}",
+            f"var rows = 3; var size = height / rows; {draw}",
+            f"var size = 0; for (var i = 0; i < 9; i++) {{ size = i * rowHeight; {draw} }}",
+            f"var size = height; size = size - rowHeight; {draw}",
+            f"{draw} }} function g() {{ var size = 40;",
+        ):
+            with self.subTest(body):
+                self.assertEqual(self.rules(VIEW, f"class V {{ function f() {{ {body} }} }}"), [])
+
     def test_reports_the_line(self):
         found = lint_text(VIEW, "\n/* two\nlines */\ndc.drawText(\n  x,\n  50,\n  FONT);", TODAY)
         self.assertIn("View.mc:6:", found[0])
