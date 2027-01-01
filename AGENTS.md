@@ -22,16 +22,7 @@ All screens are round. The app must work on both display types.
 
 `source/model/RoundModel.mc` is the single source of truth for all app state. Access it via `getApp().model`.
 
-Each screen is a paired View + Delegate:
-
-| Screen | View | Delegate |
-|---|---|---|
-| Course selection | `CourseSelectView.mc` | `CourseSelectDelegate.mc` |
-| Hole selection | `HoleSelectView.mc` | `HoleSelectDelegate.mc` |
-| Stroke tracking | `TrackerView.mc` | `TrackerDelegate.mc` |
-| Round summary | `EndView.mc` | `EndDelegate.mc` |
-| Save or discard | `SaveRoundView.mc` | `SaveRoundDelegate.mc` |
-| Reset confirmation | `ConfirmResetView.mc` | `ConfirmResetDelegate.mc` |
+Each screen is a `source/<Name>View.mc` and `source/<Name>Delegate.mc` pair:
 
 - Views render via `Toybox.Graphics`. They do not handle input.
 - Delegates extend `WatchUi.BehaviorDelegate`. They do not render.
@@ -46,43 +37,7 @@ Each screen is a paired View + Delegate:
 
 ## Course Data
 
-All course par data is embedded at compile time via a Python pipeline:
-
-```
-tools/courses.py       → fetches API data → writes tools/data/courses.json
-tools/course_data.py   → reads JSON → renders Jinja2 template → writes source/data/courseData.mc
-```
-
-To add or update courses:
-1. Edit `COURSES` in `tools/courses.py`
-2. `uv run tools/courses.py` (requires `API_KEY` in `.env`)
-3. `uv run tools/course_data.py`
-4. Commit both `tools/data/courses.json` and `source/data/courseData.mc`
-
-To change the data structure: edit `tools/templates/courseData.mc.j2`, then re-run `tools/course_data.py`.
-
-Setup:
-```bash
-cp .env.example .env
-uv sync
-```
-
-## Key Files
-
-| Path | Purpose |
-|---|---|
-| `source/App.mc` | App entry point; creates `RoundModel` |
-| `source/model/RoundModel.mc` | All app state and scoring logic |
-| `source/data/courseData.mc` | Auto-generated |
-| `monkey.jungle` | Monkey C build manifest |
-| `tests.jungle` | Adds `tests/` to test builds only |
-| `manifest.xml` | App metadata: ID, API level, supported devices |
-| `tools/check.py` | Runs every check |
-| `tools/lint.py` | Project lint rules |
-| `tools/courses.py` | Fetches course data from API |
-| `tools/course_data.py` | Generates `courseData.mc` from JSON |
-| `tools/templates/courseData.mc.j2` | Jinja2 template for code generation |
-| `tools/data/courses.json` | Cached course data (committed to repo) |
+`source/data/courseData.mc` is generated from `tools/data/courses.json`. To add or change a course, follow [Course Data Scripts](README.md#course-data-scripts) in the README.
 
 ## Checks
 
@@ -108,7 +63,7 @@ Nothing else enforces these, so check them yourself before you call work done:
 
 ## When an Agent Gets Something Wrong
 
-Use `pstack:correct`. Fix the mistake, then stop it from coming back at the highest level that works:
+Use `pstack:correct` if you have it. Fix the mistake, then stop it from coming back at the highest level that works:
 
 1. Change the design so the mistake can't be made.
 2. Make the compiler reject it.

@@ -78,15 +78,21 @@ The scripts in `tools/` fetch course data from the [Golf Course API](https://gol
    uv sync
    ```
 
-3. Fetch course data (writes `tools/data/courses.json`):
+3. To add a course, add it to `COURSES` in `tools/courses.py`.
+
+4. Fetch course data (writes `tools/data/courses.json`):
    ```bash
    uv run tools/courses.py
    ```
 
-4. Generate Monkey C source from the fetched data (writes `source/data/courseData.mc`):
+5. Generate Monkey C source from the fetched data (writes `source/data/courseData.mc`):
    ```bash
    uv run tools/course_data.py
    ```
+
+6. Commit both generated files together.
+
+To change the structure of the generated code, edit `tools/templates/courseData.mc.j2` and repeat step 5.
 
 ### Planned Features
 - Total score calculation
