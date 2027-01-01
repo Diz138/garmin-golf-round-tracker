@@ -5,7 +5,7 @@
 A Garmin Connect IQ Device App written in Monkey C for tracking golf rounds on Garmin watches that do not natively support the Golf activity.
 
 - No course maps, no subscriptions, no runtime networking on the device
-- Screen flow: CourseSelect → HoleSelect → Tracker → End → SaveRound
+- Screens and their order: [Screen Flow](README.md#screen-flow) in the README
 
 ## Target Devices
 
@@ -46,7 +46,7 @@ uv run tools/check.py            # everything; needs the Garmin SDK, takes about
 uv run tools/check.py --static   # only what needs no SDK; GitHub runs it on every push and PR
 ```
 
-Run the full command before you call work done. It opens the Connect IQ simulator and closes it again if it wasn't already running. If the SDK isn't found, set `CIQ_SDK` to its folder.
+Run the full command before you call work done. The pre-push hook runs it too, once you turn it on with `git config core.hooksPath .githooks`. Don't skip it with `--no-verify`. It opens the Connect IQ simulator and closes it again if it wasn't already running. If the SDK isn't found, set `CIQ_SDK` to its folder.
 
 The checks explain what to fix when they fail, so their rules aren't repeated here.
 
@@ -58,7 +58,6 @@ The checks explain what to fix when they fail, so their rules aren't repeated he
 Nothing else enforces these, so check them yourself before you call work done:
 
 - Text is readable on the round screen and on 64-color displays. Look at a simulator screenshot of every screen you change.
-- Don't store a fixed pixel value in a variable and then draw with it. Lint only sees numbers written in the call.
 - Don't use Connect IQ APIs above level 5.2.
 
 ## When an Agent Gets Something Wrong

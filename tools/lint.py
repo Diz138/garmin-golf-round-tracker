@@ -56,15 +56,54 @@ def split_args(code: str, start: int) -> list[tuple[int, str]]:
     return args
 
 
-def parse_expression(code: str) -> ast.expr:
-    """Parse Monkey C arithmetic with Python's parser, keeping line numbers.
+def parse_expression(code: str, line: int) -> ast.expr:
+    """Parse Monkey C arithmetic with Python's parser. It starts on the given line.
 
     `a ? b : c` becomes the tuple `a, b, c`, whose parts are checked one by one.
     """
     code = re.sub(r"\bas\s+[\w.]+\??|\bnew\b", " ", code)
     code = re.sub(r"(?<![\w.])(\d+(?:\.\d+)?)[fdlFDL]\b", r"\1", code)
     code = re.sub(r"!(?!=)", "~", code.replace("&&", " or ").replace("||", " or "))
-    return ast.parse(f"({code.replace('?', ',').replace(':', ',')})", mode="eval").body
+    tree = ast.parse(f"({code.replace('?', ',').replace(':', ',')})", mode="eval")
+    return ast.increment_lineno(tree, line - 1).body
+
+
+class Variables(ast.NodeTransformer):
+    """Replace each variable with a list of the values assigned to it.
+
+    Looks in the function around the call, then at the fields of the class.
+    """
+
+    def __init__(self, code: str, position: int) -> None:
+        self.code = code
+        starts = [match.start() for match in re.finditer(r"\bfunction\b", code)]
+        self.start = max((start for start in starts if start <= position), default=0)
+        self.end = min((start for start in starts if start > position), default=len(code))
+        self.resolving: list[str] = []
+
+    def assigned(self, name: str) -> list[ast.expr]:
+        pattern = rf"(?<![\w.]){re.escape(name)}(?:\s+as\s+[\w.]+\??)?\s*[+-]?=(?!=)([^;]+);"
+        found = list(re.finditer(pattern, self.code))
+        local = [match for match in found if self.start <= match.start() < self.end]
+        fields = [match for match in found if self.depth(match.start()) <= 1]
+        values = []
+        for match in local or fields:
+            try:
+                values.append(parse_expression(match[1], self.code.count("\n", 0, match.start(1)) + 1))
+            except SyntaxError:
+                pass  # Not arithmetic, such as a dictionary.
+        return values
+
+    def depth(self, position: int) -> int:
+        return self.code.count("{", 0, position) - self.code.count("}", 0, position)
+
+    def visit_Name(self, node: ast.Name) -> ast.expr:
+        if node.id in self.resolving:
+            return node
+        self.resolving.append(node.id)
+        values = [self.visit(value) for value in self.assigned(node.id)]
+        self.resolving.pop()
+        return ast.List(values, ast.Load()) if values else node
 
 
 def constant(node: ast.expr) -> float | None:
@@ -75,6 +114,9 @@ def constant(node: ast.expr) -> float | None:
         case ast.UnaryOp(op=ast.USub(), operand=operand):
             value = constant(operand)
             return None if value is None else -value
+        case ast.List(elts=[_, *_] as values):
+            numbers = [constant(value) for value in values]
+            return None if None in numbers else max(numbers, key=abs)
         case ast.BinOp(left=left, op=op, right=right):
             a, b = constant(left), constant(right)
             if a is None or b is None:
@@ -93,6 +135,10 @@ def constant(node: ast.expr) -> float | None:
 
 def fixed_pixels(node: ast.expr) -> Iterator[ast.expr]:
     """Yield each part that adds a fixed number of pixels, whatever the screen size."""
+    if isinstance(node, ast.List):
+        for value in node.elts:
+            yield from fixed_pixels(value)
+        return
     value = constant(node)
     if value is not None:
         if abs(value) > 1:
@@ -122,23 +168,25 @@ def no_fixed_pixels(path: Path, text: str) -> Iterator[Finding]:
         return
 
     code = blank_comments_and_strings(text)
+    seen = set()
     for call in DRAW_CALL.finditer(code):
+        variables = Variables(code, call.start())
         for offset, arg in split_args(code, call.end())[: PIXEL_ARGS[call[1]]]:
-            line = code.count("\n", 0, offset)
+            line = code.count("\n", 0, offset) + 1
             try:
-                expression = parse_expression(arg)
+                expression = parse_expression(arg, line)
             except SyntaxError:
-                yield (
-                    line + 1,
-                    f"Can't read `{arg.strip()}` in dc.{call[1]}(). Move it into a local variable.",
-                )
+                yield line, f"Can't read `{arg.strip()}` in dc.{call[1]}(). Rewrite it as plain arithmetic."
                 continue
-            for part in fixed_pixels(expression):
-                yield (
-                    line + part.lineno,
-                    f"{ast.unparse(part)} is a fixed pixel value in dc.{call[1]}(). "
-                    "Use a fraction of dc.getWidth()/getHeight(), or dc.getFontHeight().",
-                )
+            for part in fixed_pixels(variables.visit(expression)):
+                place = (part.lineno, part.col_offset, ast.unparse(part))
+                if place not in seen:
+                    seen.add(place)
+                    yield (
+                        part.lineno,
+                        f"{place[2]} is a fixed pixel value in dc.{call[1]}(). "
+                        "Use a fraction of dc.getWidth()/getHeight(), or dc.getFontHeight().",
+                    )
 
 
 def no_networking(path: Path, text: str) -> Iterator[Finding]:
