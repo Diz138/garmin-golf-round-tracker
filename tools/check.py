@@ -17,6 +17,7 @@ from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 from check_courses import check_courses
+from check_docs import check_docs
 from lint import lint
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -176,6 +177,7 @@ CHECKS: list[tuple[str, Callable[[], list[str]], bool]] = [
     ("Checks catch past mistakes", check_the_checks, False),
     ("Lint", lambda: lint(ROOT), False),
     ("Course data", lambda: check_courses(ROOT), False),
+    ("Docs point to real files", lambda: check_docs(ROOT), False),
     ("Strict types, every watch", check_types, True),
     ("Tests in the simulator", check_tests, True),
 ]

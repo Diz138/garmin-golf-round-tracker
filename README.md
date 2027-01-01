@@ -12,7 +12,7 @@ No course maps. No subscriptions. Just simple, reliable round tracking.
 ## Screen Flow
 
 ```
-CourseSelect → HoleSelect → Tracker → End
+CourseSelect → HoleSelect → Tracker → End → SaveRound
 ```
 
 | Screen | Description |
@@ -21,6 +21,7 @@ CourseSelect → HoleSelect → Tracker → End
 | **HoleSelect** | Choose 9 or 18 holes |
 | **Tracker** | Track strokes hole by hole |
 | **End** | Round summary — total strokes and score vs par |
+| **SaveRound** | Save or discard the recorded activity |
 
 ## Supported Devices
 
@@ -62,7 +63,7 @@ A `developer_key` is required to sign builds. Generate one via `Cmd+Shift+P` →
 uv run tools/check.py
 ```
 
-This runs lint, course data checks, strict type checking for every watch, and tests in the simulator. Run it before opening a PR. GitHub runs the lint and course data checks on every push and PR. The rest need the Garmin SDK, so they only run locally. See [AGENTS.md](AGENTS.md#checks) for details.
+This runs lint, course data and docs checks, strict type checking for every watch, and tests in the simulator. Run it before opening a PR. GitHub runs the lint, course data and docs checks on every push and PR. The rest need the Garmin SDK, so they only run locally. See [AGENTS.md](AGENTS.md#checks) for details.
 
 ### Course Data Scripts
 
@@ -95,7 +96,6 @@ The scripts in `tools/` fetch course data from the [Golf Course API](https://gol
 To change the structure of the generated code, edit `tools/templates/courseData.mc.j2` and repeat step 5.
 
 ### Planned Features
-- Total score calculation
 - Manual shot tagging
 - GPS distance recording
 - Local on-device storage of rounds

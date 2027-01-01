@@ -6,6 +6,7 @@ from pathlib import Path
 
 from check import test_problems as simulator_problems
 from check_courses import data_problems, generated_file_problems
+from check_docs import missing_files
 from lint import lint_text
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -105,6 +106,23 @@ class CourseDataTest(unittest.TestCase):
     def test_hand_edited_generated_file(self):
         committed = (ROOT / "source/data/courseData.mc").read_text()
         self.assertIn("Don't edit it by hand", generated_file_problems(ROOT, committed + "\n")[0])
+
+
+class DocsTest(unittest.TestCase):
+    def test_files_that_do_not_exist(self):
+        text = "Edit `source/golf-round-endView.mc`.\nRun `uv run source/courses.py`, then open `golf-round-startView.mc`."
+        self.assertEqual(
+            missing_files(ROOT, Path("README.md"), text),
+            [
+                "README.md:1: source/golf-round-endView.mc doesn't exist. Point to the current file or remove this.",
+                "README.md:2: source/courses.py doesn't exist. Point to the current file or remove this.",
+                "README.md:2: golf-round-startView.mc doesn't exist. Point to the current file or remove this.",
+            ],
+        )
+
+    def test_files_that_exist(self):
+        text = "`tools/courses.py` `RoundModel.mc` `source/<Name>View.mc` https://example.com/a/b.md [x](../AGENTS.md)"
+        self.assertEqual(missing_files(ROOT, Path(".github/copilot-instructions.md"), text), [])
 
 
 class SimulatorResultTest(unittest.TestCase):

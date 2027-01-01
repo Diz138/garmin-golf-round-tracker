@@ -5,7 +5,7 @@
 A Garmin Connect IQ Device App written in Monkey C for tracking golf rounds on Garmin watches that do not natively support the Golf activity.
 
 - No course maps, no subscriptions, no runtime networking on the device
-- Screen flow: CourseSelect → HoleSelect → Tracker → End → SaveRound
+- Screens and their order: [Screen Flow](README.md#screen-flow) in the README
 
 ## Target Devices
 
