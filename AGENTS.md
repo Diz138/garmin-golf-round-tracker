@@ -46,7 +46,7 @@ uv run tools/check.py            # everything; needs the Garmin SDK, takes about
 uv run tools/check.py --static   # only what needs no SDK; GitHub runs it on every push and PR
 ```
 
-Run the full command before you call work done. It opens the Connect IQ simulator and closes it again if it wasn't already running. If the SDK isn't found, set `CIQ_SDK` to its folder.
+Run the full command before you call work done. The pre-push hook runs it too, once you turn it on with `git config core.hooksPath .githooks`. Don't skip it with `--no-verify`. It opens the Connect IQ simulator and closes it again if it wasn't already running. If the SDK isn't found, set `CIQ_SDK` to its folder.
 
 The checks explain what to fix when they fail, so their rules aren't repeated here.
 

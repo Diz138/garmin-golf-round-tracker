@@ -63,7 +63,15 @@ A `developer_key` is required to sign builds. Generate one via `Cmd+Shift+P` →
 uv run tools/check.py
 ```
 
-This runs lint, course data and docs checks, strict type checking for every watch, and tests in the simulator. Run it before opening a PR. GitHub runs the lint, course data and docs checks on every push and PR. The rest need the Garmin SDK, so they only run locally. See [AGENTS.md](AGENTS.md#checks) for details.
+This runs lint, course data and docs checks, strict type checking for every watch, and tests in the simulator. Run it before opening a PR. GitHub runs the lint, course data and docs checks on every push and PR. The rest need the Garmin SDK, so they only run locally.
+
+Turn on the pre-push hook once per clone, so every push runs them for you:
+
+```bash
+git config core.hooksPath .githooks
+```
+
+The hook checks the files in your folder, so commit your changes before you push. See [AGENTS.md](AGENTS.md#checks) for details.
 
 ### Course Data Scripts
 

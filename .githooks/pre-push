@@ -1,0 +1,10 @@
+#!/bin/sh
+# Runs every check before a push. Turn it on once per clone:
+#   git config core.hooksPath .githooks
+
+# Git sends one line per branch. A deleted branch has an all-zero commit, so there's nothing to check.
+while read -r _ commit _ _; do
+    case "$commit" in
+        *[!0]*) exec uv run tools/check.py </dev/null ;;
+    esac
+done
