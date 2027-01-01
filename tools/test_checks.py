@@ -31,6 +31,20 @@ class LintTest(unittest.TestCase):
         self.assertEqual(self.rules(VIEW, code), [])
         self.assertEqual(self.rules(LAYOUT, '<bitmap x="center" y="40%" />'), [])
 
+    def test_arithmetic_on_fixed_numbers_is_fixed(self):
+        for height in ("40 / 2", "(40) / 2", "y - 40 / 2", "(y + 20) / 2", "selected ? 20 : 0", "-20", "20.0f", "(40 / 2).toNumber()"):
+            with self.subTest(height):
+                self.assertEqual(self.rules(VIEW, f"dc.fillRectangle(0, 0, width, {height});"), ["no-fixed-pixels"])
+
+    def test_any_scaling_by_a_size_is_allowed(self):
+        for height in (
+            "width / (2)", "(2) * rowHeight", "height * (3 / 10.0)", "40 / 100.0 * height", "-height / 3",
+            "(height * 0.4f).toNumber()", "index == 2 ? height / 4 : 0", "(height / 3) as Number",
+            'dc.getTextWidthInPixels("18", FONT) / 2',
+        ):
+            with self.subTest(height):
+                self.assertEqual(self.rules(VIEW, f"dc.fillRectangle(0, 0, width, {height});"), [])
+
     def test_reports_the_line(self):
         found = lint_text(VIEW, "\n/* two\nlines */\ndc.drawText(\n  x,\n  50,\n  FONT);", TODAY)
         self.assertIn("View.mc:6:", found[0])

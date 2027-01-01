@@ -127,6 +127,27 @@ def simulator_running() -> bool:
     return run("pgrep", "-f", "ConnectIQ.app|connectiq.*simulator")[0] == 0
 
 
+def start_simulator() -> subprocess.Popen:
+    """Start the program itself: the SDK's launch script blocks on Linux and hides the process elsewhere."""
+    program = {
+        "Darwin": "ConnectIQ.app/Contents/MacOS/simulator",
+        "Windows": "simulator.exe",
+    }.get(platform.system(), "simulator")
+    return subprocess.Popen(
+        [str(sdk_bin() / program)],
+        stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+    )
+
+
+def stop(process: subprocess.Popen) -> None:
+    process.terminate()
+    try:
+        process.wait(timeout=10)
+    except subprocess.TimeoutExpired:
+        process.kill()
+        process.wait()
+
+
 def check_tests() -> list[str]:
     expected = sum(file.read_text().count("(:test)") for file in (ROOT / "tests").glob("*.mc"))
     key = signing_key()
@@ -135,9 +156,7 @@ def check_tests() -> list[str]:
     if errors := [error for _, build_errors in builds for error in build_errors]:
         return errors
 
-    started = not simulator_running()
-    if started:
-        run(sdk_tool("connectiq"))
+    simulator = None if simulator_running() else start_simulator()
     problems = []
     try:
         for device, (program, _) in zip(TEST_DEVICES, builds):
@@ -148,8 +167,8 @@ def check_tests() -> list[str]:
                 time.sleep(2)
             problems += test_problems(device, output, expected)
     finally:
-        if started and platform.system() == "Darwin":
-            run("pkill", "-f", "ConnectIQ.app")
+        if simulator:
+            stop(simulator)
     return problems
 
 

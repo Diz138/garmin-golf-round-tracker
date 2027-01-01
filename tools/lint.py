@@ -8,6 +8,7 @@ To allow one line, put this on it or on the line above, with a real reason:
     lint-ignore <rule> until YYYY-MM-DD: <reason>
 """
 
+import ast
 import re
 from collections.abc import Iterator
 from datetime import date
@@ -24,15 +25,19 @@ PIXEL_ARGS = {
     "drawEllipse": 4, "fillEllipse": 4,
 }
 DRAW_CALL = re.compile(r"\bdc\s*\.\s*(" + "|".join(PIXEL_ARGS) + r")\s*\(")
-NUMBER = re.compile(r"(?<![\w.])\d+(?:\.\d+)?")
 LAYOUT_PIXELS = re.compile(r"""\b(x|y|width|height)\s*=\s*["'](\d+)(?:px)?["']""")
 IGNORE = re.compile(r"lint-ignore ([\w-]+) until (\d{4}-\d{2}-\d{2}): *(\w.*)")
 
 
 def blank_comments_and_strings(code: str) -> str:
-    """Replace comments and strings with spaces, keeping every offset."""
-    pattern = r'"(?:\\.|[^"\\\n])*"|//[^\n]*|/\*.*?\*/'
-    return re.sub(pattern, lambda m: re.sub(r"[^\n]", " ", m[0]), code, flags=re.S)
+    """Blank comments and the text inside quotes, keeping every offset."""
+
+    def blank(match: re.Match) -> str:
+        if match[0][0] == '"':
+            return '"' + " " * (len(match[0]) - 2) + '"'
+        return re.sub(r"[^\n]", " ", match[0])
+
+    return re.sub(r'"(?:\\.|[^"\\\n])*"|//[^\n]*|/\*.*?\*/', blank, code, flags=re.S)
 
 
 def split_args(code: str, start: int) -> list[tuple[int, str]]:
@@ -51,6 +56,60 @@ def split_args(code: str, start: int) -> list[tuple[int, str]]:
     return args
 
 
+def parse_expression(code: str) -> ast.expr:
+    """Parse Monkey C arithmetic with Python's parser, keeping line numbers.
+
+    `a ? b : c` becomes the tuple `a, b, c`, whose parts are checked one by one.
+    """
+    code = re.sub(r"\bas\s+[\w.]+\??|\bnew\b", " ", code)
+    code = re.sub(r"(?<![\w.])(\d+(?:\.\d+)?)[fdlFDL]\b", r"\1", code)
+    code = re.sub(r"!(?!=)", "~", code.replace("&&", " or ").replace("||", " or "))
+    return ast.parse(f"({code.replace('?', ',').replace(':', ',')})", mode="eval").body
+
+
+def constant(node: ast.expr) -> float | None:
+    """The value of arithmetic made only of numbers, or None."""
+    match node:
+        case ast.Constant(value=int() | float() as value):
+            return value
+        case ast.UnaryOp(op=ast.USub(), operand=operand):
+            value = constant(operand)
+            return None if value is None else -value
+        case ast.BinOp(left=left, op=op, right=right):
+            a, b = constant(left), constant(right)
+            if a is None or b is None:
+                return None
+            match op:
+                case ast.Add():
+                    return a + b
+                case ast.Sub():
+                    return a - b
+                case ast.Mult():
+                    return a * b
+                case ast.Div() if b:
+                    return a / b
+    return None
+
+
+def fixed_pixels(node: ast.expr) -> Iterator[ast.expr]:
+    """Yield each part that adds a fixed number of pixels, whatever the screen size."""
+    value = constant(node)
+    if value is not None:
+        if abs(value) > 1:
+            yield node
+        return
+    match node:
+        case ast.BinOp(left=left, op=ast.Mult() | ast.Div(), right=right):
+            # A number that multiplies or divides a size scales with it.
+            parts = [part for part in (left, right) if constant(part) is None]
+        case ast.Compare() | ast.BoolOp():
+            parts = []
+        case _:
+            parts = [part for part in ast.iter_child_nodes(node) if isinstance(part, ast.expr)]
+    for part in parts:
+        yield from fixed_pixels(part)
+
+
 def no_fixed_pixels(path: Path, text: str) -> Iterator[Finding]:
     if path.suffix == ".xml":
         if "layouts" in path.parts:
@@ -65,15 +124,21 @@ def no_fixed_pixels(path: Path, text: str) -> Iterator[Finding]:
     code = blank_comments_and_strings(text)
     for call in DRAW_CALL.finditer(code):
         for offset, arg in split_args(code, call.end())[: PIXEL_ARGS[call[1]]]:
-            for number in NUMBER.finditer(arg):
-                scales = arg[: number.start()].rstrip()[-1:] in ("*", "/")
-                scales = scales or arg[number.end() :].lstrip()[:1] in ("*", "/")
-                if float(number[0]) > 1 and not scales:
-                    yield (
-                        code.count("\n", 0, offset + number.start()) + 1,
-                        f"{number[0]} is a fixed pixel value in dc.{call[1]}(). "
-                        "Use a fraction of dc.getWidth()/getHeight(), or dc.getFontHeight().",
-                    )
+            line = code.count("\n", 0, offset)
+            try:
+                expression = parse_expression(arg)
+            except SyntaxError:
+                yield (
+                    line + 1,
+                    f"Can't read `{arg.strip()}` in dc.{call[1]}(). Move it into a local variable.",
+                )
+                continue
+            for part in fixed_pixels(expression):
+                yield (
+                    line + part.lineno,
+                    f"{ast.unparse(part)} is a fixed pixel value in dc.{call[1]}(). "
+                    "Use a fraction of dc.getWidth()/getHeight(), or dc.getFontHeight().",
+                )
 
 
 def no_networking(path: Path, text: str) -> Iterator[Finding]:
