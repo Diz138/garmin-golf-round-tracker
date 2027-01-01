@@ -104,8 +104,8 @@ class RoundModel {
             session = null;
         }
         Position.enableLocationEvents(Position.LOCATION_CONTINUOUS, method(:onPosition));
-        var info = ActivityMonitor.getInfo();
-        holeStartSteps = (info.steps != null) ? info.steps : 0;
+        var steps = ActivityMonitor.getInfo().steps;
+        holeStartSteps = (steps != null) ? steps : 0;
     }
 
     function onPosition(info as Position.Info) as Void {

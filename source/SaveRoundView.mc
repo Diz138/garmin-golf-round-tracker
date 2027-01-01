@@ -46,8 +46,9 @@ class golf_round_saveRoundView extends WatchUi.View {
 
         // Selected option — highlighted in center
         var selectedY = height / 2;
+        var rowHeight = dc.getFontHeight(Graphics.FONT_SMALL);
         dc.setColor(Graphics.COLOR_LT_GRAY, Graphics.COLOR_LT_GRAY);
-        dc.fillRectangle(0, selectedY - 20, width, 40);
+        dc.fillRectangle(0, selectedY - rowHeight / 2, width, rowHeight);
         dc.setColor(Graphics.COLOR_BLACK, Graphics.COLOR_TRANSPARENT);
         dc.drawText(
             centerX,

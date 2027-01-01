@@ -56,6 +56,14 @@ For full Garmin SDK setup instructions, see the [Connect IQ Getting Started Guid
 
 A `developer_key` is required to sign builds. Generate one via `Cmd+Shift+P` → **Monkey C: Generate Developer Key** and place it in the project root. It is gitignored and must be created locally.
 
+### Checks
+
+```bash
+uv run tools/check.py
+```
+
+This runs lint, course data checks, strict type checking for every watch, and tests in the simulator. Run it before opening a PR. GitHub runs the lint and course data checks on every push and PR. The rest need the Garmin SDK, so they only run locally. See [AGENTS.md](AGENTS.md#checks) for details.
+
 ### Course Data Scripts
 
 The scripts in `tools/` fetch course data from the [Golf Course API](https://golfcourseapi.com) and generate Monkey C source code from the results.
@@ -70,15 +78,21 @@ The scripts in `tools/` fetch course data from the [Golf Course API](https://gol
    uv sync
    ```
 
-3. Fetch course data (writes `tools/data/courses.json`):
+3. To add a course, add it to `COURSES` in `tools/courses.py`.
+
+4. Fetch course data (writes `tools/data/courses.json`):
    ```bash
    uv run tools/courses.py
    ```
 
-4. Generate Monkey C source from the fetched data (writes `source/data/courseData.mc`):
+5. Generate Monkey C source from the fetched data (writes `source/data/courseData.mc`):
    ```bash
    uv run tools/course_data.py
    ```
+
+6. Commit both generated files together.
+
+To change the structure of the generated code, edit `tools/templates/courseData.mc.j2` and repeat step 5.
 
 ### Planned Features
 - Total score calculation

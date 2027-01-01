@@ -25,8 +25,9 @@ class golf_round_saveRoundDelegate extends WatchUi.BehaviorDelegate {
     function onSelect() as Boolean {
         var model = getApp().model;
         if (view.selectedOption == 0) {
-            if (model.session != null) {
-                model.session.save();
+            var session = model.session;
+            if (session != null) {
+                session.save();
                 model.session = null;
             }
         }

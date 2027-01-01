@@ -1,0 +1,81 @@
+# Agent Instructions
+
+## What This App Is
+
+A Garmin Connect IQ Device App written in Monkey C for tracking golf rounds on Garmin watches that do not natively support the Golf activity.
+
+- No course maps, no subscriptions, no runtime networking on the device
+- Screen flow: CourseSelect → HoleSelect → Tracker → End → SaveRound
+
+## Target Devices
+
+| Device | Resolution | Display | API Level |
+|---|---|---|---|
+| Forerunner 255 | 260 × 260 px | MIP, 64 colors | 5.2 |
+| Forerunner 255s | 218 × 218 px | MIP, 64 colors | 5.2 |
+| Forerunner 265 | 416 × 416 px | AMOLED | 5.2 |
+| Forerunner 265s | 360 × 360 px | AMOLED | 5.2 |
+
+All screens are round. The app must work on both display types.
+
+## Architecture
+
+`source/model/RoundModel.mc` is the single source of truth for all app state. Access it via `getApp().model`.
+
+Each screen is a `source/<Name>View.mc` and `source/<Name>Delegate.mc` pair:
+
+- Views render via `Toybox.Graphics`. They do not handle input.
+- Delegates extend `WatchUi.BehaviorDelegate`. They do not render.
+- Screen transitions: `WatchUi.switchToView()`
+- Re-renders: `WatchUi.requestUpdate()`
+
+| Button | Action |
+|---|---|
+| UP / DOWN | Navigate lists; increment / decrement strokes |
+| ENTER | Confirm / advance |
+| ESC | Back; from hole 1, asks to reset the round |
+
+## Course Data
+
+`source/data/courseData.mc` is generated from `tools/data/courses.json`. To add or change a course, follow [Course Data Scripts](README.md#course-data-scripts) in the README.
+
+## Checks
+
+```bash
+uv run tools/check.py            # everything; needs the Garmin SDK, takes about 30 seconds
+uv run tools/check.py --static   # only what needs no SDK; GitHub runs it on every push and PR
+```
+
+Run the full command before you call work done. It opens the Connect IQ simulator and closes it again if it wasn't already running. If the SDK isn't found, set `CIQ_SDK` to its folder.
+
+The checks explain what to fix when they fail, so their rules aren't repeated here.
+
+- **Known bugs:** a test named `knownBug...` is expected to fail. When it passes, the check fails until you drop the prefix.
+- **Exceptions:** `lint-ignore <rule> until YYYY-MM-DD: <reason>` on the line or the line above. A reviewer must approve it, and it fails after that date.
+
+## Rules the Checks Can't Catch
+
+Nothing else enforces these, so check them yourself before you call work done:
+
+- Text is readable on the round screen and on 64-color displays. Look at a simulator screenshot of every screen you change.
+- Don't store a fixed pixel value in a variable and then draw with it. Lint only sees numbers written in the call.
+- Don't use Connect IQ APIs above level 5.2.
+
+## When an Agent Gets Something Wrong
+
+Use `pstack:correct` if you have it. Fix the mistake, then stop it from coming back at the highest level that works:
+
+1. Change the design so the mistake can't be made.
+2. Make the compiler reject it.
+3. Add a lint rule to `tools/lint.py` whose message says what to do instead.
+4. Add a test to `tests/`.
+5. Add it to "Rules the Checks Can't Catch", only if none of the above can catch it.
+
+Prove the new check fails on the real mistake (`tools/test_checks.py` for lint and data rules). If it replaces a written rule, delete the written rule. One-off mistakes don't need a rule. Mistakes that happen twice do.
+
+## Code Style
+
+- New classes: PascalCase. Existing `golf_round_*` classes keep their names. Everything else: camelCase.
+- Indent with 4 spaces.
+- Cache repeated accesses to class or global variables in locals. The compiler needs this to narrow nullable fields too.
+- Use `has()` before calling APIs that may not exist on every supported watch.

@@ -30,10 +30,11 @@ class golf_round_holeSelectView extends WatchUi.View {
         dc.drawLine(width / 4, height / 3, width * 3 / 4, height / 3);
 
         // 9 holes row
+        var rowHeight = dc.getFontHeight(Graphics.FONT_SMALL);
         var nineY = height * 5 / 9;
         if (holeSelection == 0) {
             dc.setColor(Graphics.COLOR_LT_GRAY, Graphics.COLOR_LT_GRAY);
-            dc.fillRectangle(0, nineY - 20, width, 40);
+            dc.fillRectangle(0, nineY - rowHeight / 2, width, rowHeight);
             dc.setColor(Graphics.COLOR_BLACK, Graphics.COLOR_TRANSPARENT);
         } else {
             dc.setColor(Graphics.COLOR_WHITE, Graphics.COLOR_TRANSPARENT);
@@ -50,7 +51,7 @@ class golf_round_holeSelectView extends WatchUi.View {
         var eighteenY = height * 7 / 9;
         if (holeSelection == 1) {
             dc.setColor(Graphics.COLOR_LT_GRAY, Graphics.COLOR_LT_GRAY);
-            dc.fillRectangle(0, eighteenY - 20, width, 40);
+            dc.fillRectangle(0, eighteenY - rowHeight / 2, width, rowHeight);
             dc.setColor(Graphics.COLOR_BLACK, Graphics.COLOR_TRANSPARENT);
         } else {
             dc.setColor(Graphics.COLOR_WHITE, Graphics.COLOR_TRANSPARENT);
