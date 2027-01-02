@@ -25,6 +25,8 @@ WINDOWS = platform.system() == "Windows"
 # One touch AMOLED watch and the smallest button-only MIP watch.
 TEST_DEVICES = ("fr265", "fr255s")
 KNOWN_BUG = "knownBug"
+# A fresh GitHub machine can take over 20 seconds to start the simulator.
+SIMULATOR_START_SECONDS = 120
 
 
 def run(*command: str | Path, timeout: int = 120) -> tuple[int, str]:
@@ -157,12 +159,13 @@ def check_tests() -> list[str]:
         return errors
 
     simulator = None if simulator_running() else start_simulator()
+    give_up = time.monotonic() + SIMULATOR_START_SECONDS
     problems = []
     try:
         for device, (program, _) in zip(TEST_DEVICES, builds):
-            for _ in range(10):
+            while True:
                 _, output = run(sdk_tool("monkeydo"), program, device, "-t", timeout=60)
-                if "Unable to connect" not in output:
+                if "Unable to connect" not in output or time.monotonic() > give_up:
                     break
                 time.sleep(2)
             problems += test_problems(device, output, expected)

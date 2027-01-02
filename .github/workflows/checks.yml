@@ -27,7 +27,7 @@ jobs:
       - uses: astral-sh/setup-uv@v6
 
       # This repo is public, so list each path: the folder also holds the login token.
-      - uses: actions/cache@v4
+      - uses: actions/cache/restore@v4
         id: garmin
         with:
           path: |
@@ -57,6 +57,17 @@ jobs:
           ./connect-iq-sdk-manager sdk set "$SDK_VERSION"
           ./connect-iq-sdk-manager login
           ./connect-iq-sdk-manager device download --manifest="$GITHUB_WORKSPACE/manifest.xml" --include-fonts
+
+      # Saved before the checks run, so a failing check doesn't cause another login.
+      - uses: actions/cache/save@v4
+        if: steps.garmin.outputs.cache-hit != 'true'
+        with:
+          path: |
+            ~/.Garmin/ConnectIQ/Sdks
+            ~/.Garmin/ConnectIQ/Devices
+            ~/.Garmin/ConnectIQ/Fonts
+            ~/.Garmin/ConnectIQ/current-sdk.cfg
+          key: ${{ steps.garmin.outputs.cache-primary-key }}
 
       - name: Install what the simulator needs
         run: |
