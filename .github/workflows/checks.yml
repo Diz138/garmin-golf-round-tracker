@@ -12,3 +12,66 @@ jobs:
       - uses: actions/checkout@v4
       - uses: astral-sh/setup-uv@v6
       - run: uv run tools/check.py --static
+
+  # Every check, including types and simulator tests. Off until the setup in the
+  # README ("Full checks on GitHub") is done.
+  full:
+    if: vars.GARMIN_AGREEMENT_HASH != '' && (github.event_name == 'pull_request' || github.ref == 'refs/heads/main')
+    # Newer Ubuntu versions don't have libwebkit2gtk-4.0, which the simulator needs.
+    runs-on: ubuntu-22.04
+    timeout-minutes: 15
+    env:
+      SDK_VERSION: 8.4.1
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+
+      # This repo is public, so list each path: the folder also holds the login token.
+      - uses: actions/cache/restore@v4
+        id: garmin
+        with:
+          path: |
+            ~/.Garmin/ConnectIQ/Sdks
+            ~/.Garmin/ConnectIQ/Devices
+            ~/.Garmin/ConnectIQ/Fonts
+            ~/.Garmin/ConnectIQ/current-sdk.cfg
+          key: garmin-${{ env.SDK_VERSION }}-${{ hashFiles('manifest.xml') }}
+
+      - name: Download the Garmin SDK and watch files
+        if: steps.garmin.outputs.cache-hit != 'true'
+        env:
+          GARMIN_USERNAME: ${{ secrets.GARMIN_USERNAME }}
+          GARMIN_PASSWORD: ${{ secrets.GARMIN_PASSWORD }}
+          AGREEMENT_HASH: ${{ vars.GARMIN_AGREEMENT_HASH }}
+          CLI_VERSION: 0.8.4
+          CLI_SHA256: 5d57b8f9cfcd02d3b3f48e19d6daca0480e4c6f627926f15d8617ef8a6f57e0b
+        run: |
+          : "${GARMIN_USERNAME:?Add this repository secret}" "${GARMIN_PASSWORD:?Add this repository secret}"
+          cd "$RUNNER_TEMP"
+          curl -fsSLo cli.tgz "https://github.com/lindell/connect-iq-sdk-manager-cli/releases/download/v$CLI_VERSION/connect-iq-sdk-manager-cli_${CLI_VERSION}_Linux_x86_64.tar.gz"
+          echo "$CLI_SHA256  cli.tgz" | sha256sum --check
+          tar xzf cli.tgz connect-iq-sdk-manager
+          mkdir -p ~/.Garmin/ConnectIQ
+          trap 'rm -f ~/.Garmin/ConnectIQ/token.json' EXIT
+          ./connect-iq-sdk-manager agreement accept --agreement-hash="$AGREEMENT_HASH"
+          ./connect-iq-sdk-manager sdk set "$SDK_VERSION"
+          ./connect-iq-sdk-manager login
+          ./connect-iq-sdk-manager device download --manifest="$GITHUB_WORKSPACE/manifest.xml" --include-fonts
+
+      # Saved before the checks run, so a failing check doesn't cause another login.
+      - uses: actions/cache/save@v4
+        if: steps.garmin.outputs.cache-hit != 'true'
+        with:
+          path: |
+            ~/.Garmin/ConnectIQ/Sdks
+            ~/.Garmin/ConnectIQ/Devices
+            ~/.Garmin/ConnectIQ/Fonts
+            ~/.Garmin/ConnectIQ/current-sdk.cfg
+          key: ${{ steps.garmin.outputs.cache-primary-key }}
+
+      - name: Install what the simulator needs
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -yqq xvfb libwebkit2gtk-4.0-37 libusb-1.0-0 libsm6
+
+      - run: xvfb-run -a uv run tools/check.py

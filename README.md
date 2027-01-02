@@ -94,6 +94,18 @@ The scripts in `tools/` fetch course data from the [Golf Course API](https://gol
 
 To change the structure of the generated code, edit `tools/templates/courseData.mc.j2` and repeat step 5.
 
+### Full Checks on GitHub
+
+GitHub can also run the type checks and simulator tests on every PR to `main`. This is off until an admin sets it up once:
+
+1. Create a separate Garmin account for this, with two-factor login off. GitHub can't enter a login code, and the password is handed to a [third-party download tool](https://github.com/lindell/connect-iq-sdk-manager-cli), so don't use your own account.
+2. In **Settings → Secrets and variables → Actions → Secrets**, add `GARMIN_USERNAME` and `GARMIN_PASSWORD`.
+3. Read [Garmin's SDK agreement](https://developer.garmin.com/downloads/connect-iq/sdks/agreement.html). To accept it, go to the **Variables** tab and set `GARMIN_AGREEMENT_HASH` to `CC737BBBA104D7740D5BBCF27D0F6382`. This also turns the check on. If Garmin changes the agreement, the next download fails until you accept the new one.
+4. Open a PR or push to one, and wait for the `full` check to pass.
+5. In **Settings → Branches → main**, add `full` to the required checks.
+
+Do step 5 last. GitHub counts a check that is turned off as passed.
+
 ### Planned Features
 - Total score calculation
 - Manual shot tagging
