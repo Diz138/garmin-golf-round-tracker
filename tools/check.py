@@ -27,6 +27,7 @@ TEST_DEVICES = ("fr265", "fr255s")
 KNOWN_BUG = "knownBug"
 # A fresh GitHub machine can take over 20 seconds to start the simulator.
 SIMULATOR_START_SECONDS = 120
+TIMED_OUT = 124
 
 
 def run(*command: str | Path, timeout: int = 120) -> tuple[int, str]:
@@ -36,8 +37,11 @@ def run(*command: str | Path, timeout: int = 120) -> tuple[int, str]:
             cwd=ROOT, text=True, timeout=timeout,
             stdout=subprocess.PIPE, stderr=subprocess.STDOUT, stdin=subprocess.DEVNULL,
         )
-    except subprocess.TimeoutExpired:
-        return 1, f"timed out after {timeout}s"
+    except subprocess.TimeoutExpired as error:
+        partial = error.stdout or ""  # Bytes on Mac and Linux, text on Windows.
+        if isinstance(partial, bytes):
+            partial = partial.decode(errors="replace")
+        return TIMED_OUT, f"timed out after {timeout}s\n{partial}"
     return done.returncode, done.stdout
 
 
@@ -150,6 +154,15 @@ def stop(process: subprocess.Popen) -> None:
         process.wait()
 
 
+def run_tests(device: str, program: Path) -> tuple[int, str]:
+    give_up = time.monotonic() + SIMULATOR_START_SECONDS
+    while True:
+        code, output = run(sdk_tool("monkeydo"), program, device, "-t", timeout=60)
+        if "Unable to connect" not in output or time.monotonic() > give_up:
+            return code, output
+        time.sleep(2)
+
+
 def check_tests() -> list[str]:
     expected = sum(file.read_text().count("(:test)") for file in (ROOT / "tests").glob("*.mc"))
     key = signing_key()
@@ -159,15 +172,16 @@ def check_tests() -> list[str]:
         return errors
 
     simulator = None if simulator_running() else start_simulator()
-    give_up = time.monotonic() + SIMULATOR_START_SECONDS
     problems = []
     try:
         for device, (program, _) in zip(TEST_DEVICES, builds):
-            while True:
-                _, output = run(sdk_tool("monkeydo"), program, device, "-t", timeout=60)
-                if "Unable to connect" not in output or time.monotonic() > give_up:
-                    break
-                time.sleep(2)
+            code, output = run_tests(device, program)
+            # On Linux the simulator sometimes hangs when it switches watches: 3 of 36 runs on GitHub.
+            if code == TIMED_OUT and simulator:
+                print(f"      {device}: the simulator hung. Restarting it and trying once more.", flush=True)
+                stop(simulator)
+                simulator = start_simulator()
+                _, output = run_tests(device, program)
             problems += test_problems(device, output, expected)
     finally:
         if simulator:
